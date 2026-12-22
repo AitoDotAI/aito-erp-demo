@@ -1345,10 +1345,13 @@ def stream_plan(
             phase, task_name = futures[fut]
             try:
                 task = fut.result()
-            except Exception as exc:   # noqa: BLE001 — reported, not swallowed
+            except Exception:   # noqa: BLE001 — reported, not swallowed
+                # Logged in full; the client gets no exception text, which
+                # carries the Aito request path and response body.
                 log.exception("plan task failed: %s / %s", phase, task_name)
                 yield {"type": "error", "phase": phase,
-                       "task_name": task_name, "message": str(exc)}
+                       "task_name": task_name,
+                       "message": "This task could not be predicted."}
                 continue
             plan.tasks.append(task)
             seen += 1
