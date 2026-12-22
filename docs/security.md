@@ -36,14 +36,35 @@ defaults. The flag is read in `src/app.py` (`_PUBLIC`) and `src/cache.py`.
 
 ### CORS lockdown
 
-Default in dev: `Access-Control-Allow-Origin: *`. Public:
-restricted to the comma-separated list in `CORS_ORIGINS`. Methods
-narrowed to `GET, POST, OPTIONS`; headers narrowed to
-`Content-Type, X-Tenant`.
+Cross-origin callers are allowed only from the comma-separated list in
+`CORS_ORIGINS`, in any mode. With `CORS_ORIGINS` unset the list is
+empty: same-origin only, which is all the app needs, since the
+frontend is served from the backend's own origin (and `./do dev`
+proxies `/api` through Next.js). It used to fall back to `*` whenever
+`PUBLIC_DEMO` or `CORS_ORIGINS` was unset. A missing variable does not
+stop the app from starting. Methods are narrowed to
+`GET, POST, OPTIONS`; headers to `Content-Type, X-Tenant`.
 
 Without this, any origin can call the API directly and exhaust your
-Aito budget on someone else's site. Set `CORS_ORIGINS` to the deployed
-frontend URL only.
+Aito budget on someone else's site. Set `CORS_ORIGINS` only if another
+origin really has to call the API.
+
+### `/api/health` — no Aito URL
+
+In `PUBLIC_DEMO` mode `aito_url` is left out, as in `/api/tenants`.
+
+### Input to Aito queries
+
+Values a caller sends that end up in an Aito `where` (Smart Entry
+fields, catalog and recommendation SKUs) must be strings or numbers; a
+dict or list (which Aito would read as an operator) is a 400. Strings
+are clipped to 200 characters. This applies regardless of `PUBLIC_DEMO`.
+
+### No exception text to the client
+
+The project-plan stream reports a failed plan or task with a generic
+message; the exception, which carries the Aito request path and
+response body, goes to the server log only.
 
 ### Three-tier rate limit
 

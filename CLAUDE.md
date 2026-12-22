@@ -960,8 +960,11 @@ view showed "Failed to fetch" at once and it read as a total outage
 rather than a rate limit. `tests/test_app_middleware.py` fails if CORS
 stops being outermost.
 
+CORS is same-origin only unless `CORS_ORIGINS` (comma-separated) names
+other origins, in any mode; an unset variable never means `*`.
+
 Set `PUBLIC_DEMO=1` in the deployed environment to enable:
-- **CORS lockdown** to origins in `CORS_ORIGINS` (comma-separated).
+- **`/api/health`** leaves out the Aito URL.
 - **Three-tier rate limiting** (per-IP, per-tenant, global) — caps
   configurable via `RATE_LIMIT_PER_IP` / `RATE_LIMIT_PER_TENANT` /
   `RATE_LIMIT_GLOBAL`. Localhost bypasses the per-IP tier so

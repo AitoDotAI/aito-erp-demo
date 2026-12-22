@@ -116,6 +116,25 @@ def _visitor_id(request: Request) -> str | None:
     return vid if len(vid) == 32 and all(c in "0123456789abcdef" for c in vid) else None
 
 
+# Longest string a caller can put into an Aito `where`. Real values
+# (supplier names, descriptions, SKUs) are far shorter.
+MAX_INPUT_CHARS = 200
+
+
+def _scalar_input(name: str, value):
+    """A caller's value for an Aito `where`: a scalar, strings clamped.
+
+    A dict or list would reach Aito as an operator or a composite
+    (`{"supplier": {"$not": ...}}`), so it is refused with a 400.
+    """
+    if isinstance(value, str):
+        return value[:MAX_INPUT_CHARS]
+    if isinstance(value, (bool, int, float)):
+        return value
+    raise HTTPException(status_code=400,
+                        detail=f"{name} must be a string or a number")
+
+
 def _tk(tenant: TenantId, key: str) -> str:
     """Shorthand: scope a cache key to a tenant."""
     return cache.tenant_key(tenant, key)
@@ -309,17 +328,21 @@ app = FastAPI(
     lifespan=_lifespan,
 )
 
-# CORS: in PUBLIC_DEMO mode we lock to specific origins (set via
-# CORS_ORIGINS env, comma-separated). Locally we keep the permissive
-# default so dev tooling and curl-from-the-shell still work.
+# CORS: cross-origin callers are allowed only when CORS_ORIGINS names
+# them (comma-separated), in any mode. Without it the list is empty,
+# i.e. same-origin only — which is all the app needs, because the
+# frontend is served from the backend's own origin (and in dev the
+# Next.js server proxies /api). curl does not send an Origin, so it is
+# unaffected. The fallback used to be "*" whenever PUBLIC_DEMO or
+# CORS_ORIGINS was unset, so a deploy that lost either variable let any
+# site spend the demo's Aito budget from its visitors' browsers. A
+# missing variable deliberately does not stop the app from starting:
+# that would turn a config slip into an outage.
 import os as _os
 
 _PUBLIC = _os.environ.get("PUBLIC_DEMO", "").lower() in ("1", "true", "yes")
 _cors_origins_env = _os.environ.get("CORS_ORIGINS", "").strip()
-if _PUBLIC and _cors_origins_env:
-    _allow_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
-else:
-    _allow_origins = ["*"]
+_allow_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
 
 @app.middleware("http")
 async def strip_api_trailing_slash(request: Request, call_next):
@@ -461,9 +484,11 @@ def health(request: Request):
         "status": "ok",
         "tenant": tenant,
         "aito_connected": connected,
-        "aito_url": aito._base_url,
         "multi_tenant": config.is_multi_tenant,
     }
+    # Not in public mode, for the same reason /api/tenants omits it.
+    if not _PUBLIC:
+        result["aito_url"] = aito._base_url
     cache.set(cache_key, result, ttl=60)
     return result
 
@@ -576,7 +601,8 @@ def smartentry_suppliers(request: Request):
 def smartentry_predict(body: dict, request: Request):
     import json as _json
     tenant, aito = client_from_request(request)
-    where = {k: v for k, v in body.items() if k in INPUT_FIELDS and v}
+    where = {k: _scalar_input(k, v) for k, v in body.items()
+             if k in INPUT_FIELDS and v}
     if not where:
         return {"error": "at least one field is required"}
     cache_key = _tk(tenant, "smartentry:" + _json.dumps(where, sort_keys=True))
@@ -711,6 +737,7 @@ def catalog_predict(body: dict, request: Request):
     sku = body.get("sku")
     if not sku:
         return {"error": "sku is required"}
+    sku = _scalar_input("sku", sku)
     cache_key = _tk(tenant, f"catalog_predict:{sku}")
     cached = cache.get(cache_key)
     if cached:
@@ -805,6 +832,7 @@ def recommendations_cross_sell(request: Request, sku: str):
     """`Customers who bought X also bought Y` — month co-occurrence."""
     tenant, aito = client_from_request(request)
     _require_recommendations_tenant(tenant)
+    sku = _scalar_input("sku", sku)
     cache_key = _tk(tenant, f"recommendations_cross:{sku}")
     cached = cache.get(cache_key)
     if cached:
@@ -820,6 +848,7 @@ def recommendations_similar(request: Request, sku: str):
     """Similar products by category + supplier + price band."""
     tenant, aito = client_from_request(request)
     _require_recommendations_tenant(tenant)
+    sku = _scalar_input("sku", sku)
     cache_key = _tk(tenant, f"recommendations_similar:{sku}")
     cached = cache.get(cache_key)
     if cached:
@@ -1056,11 +1085,13 @@ def project_plan_stream(body: dict, request: Request):
                 estimated_budget_eur=float(budget) if budget else None,
             ):
                 yield _json.dumps(event, ensure_ascii=False) + "\n"
-        except Exception as exc:   # noqa: BLE001 — the client is mid-body
+        except Exception:   # noqa: BLE001 — the client is mid-body
+            # The details stay in the server log: an exception's text
+            # carries the Aito request path and response body.
             logging.getLogger(__name__).exception(
                 "project plan stream failed")
             yield _json.dumps({"type": "error", "fatal": True,
-                               "message": str(exc)}) + "\n"
+                               "message": "The plan could not be completed."}) + "\n"
 
     return StreamingResponse(
         lines(),
