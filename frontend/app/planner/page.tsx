@@ -123,9 +123,10 @@ function driversLine(why: WhyExplanation | Record<string, never>): string {
   return lifts
     .slice(0, 2)
     .map((l) => {
-      const field = l.highlights?.[0]?.field ?? "";
+      // A factor without highlights (a sentence such as "… does not contain …") is named by its reading.
+      const about = l.highlights?.[0]?.field || l.proposition_str || "context";
       const arrow = l.lift >= 1 ? "×" : "×";
-      return `${field || "context"} ${arrow}${l.lift.toFixed(2)}`;
+      return `${about} ${arrow}${l.lift.toFixed(2)}`;
     })
     .join(" · ");
 }
