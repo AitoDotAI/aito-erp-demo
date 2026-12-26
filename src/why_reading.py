@@ -19,6 +19,8 @@ _VERBS = {
     "$has": ("has", "does not have", "has"),
     "$is": ("is", "is not", "is"),
     "$match": ("contains", "does not contain", "contains"),
+    "$numeric": ("is", "is not", "is"),
+    "$startsWith": ("starts with", "does not start with", "starts with"),
 }
 _COMPARISONS = {"$gt": ">", "$lt": "<", "$gte": "≥", "$lte": "≤"}
 _GROUPS = ("$and", "$group")
@@ -87,6 +89,8 @@ def _parts(node: Any, negated: bool, skip: Skip) -> list[tuple]:
         return []
     if not isinstance(node, dict):
         return _raw(node, negated)
+    if negated and len(node) > 1:
+        return _not_all(_parts(node, False, skip))
     out: list[tuple] = []
     for key, value in node.items():
         if key == "$not":
@@ -98,8 +102,7 @@ def _parts(node: Any, negated: bool, skip: Skip) -> list[tuple]:
             elif len(inner) == 1:
                 out += [part for item in value for part in _parts(item, True, skip)]
             elif inner:
-                # "not both" is not "neither": keep the group together.
-                out.append(_text(f"not ({_say(inner)})"))
+                out += _not_all(inner)
         elif key == "$or" and isinstance(value, list):
             if negated:
                 out += [part for item in value for part in _parts(item, True, skip)]
@@ -116,9 +119,21 @@ def _parts(node: Any, negated: bool, skip: Skip) -> list[tuple]:
     return out
 
 
+def _not_all(parts: list[tuple]) -> list[tuple]:
+    """The negation of several parts holding together: "not both", which is not "neither"."""
+    if not parts:
+        return []
+    if len(parts) == 1 and parts[0][0] is not None and not parts[0][4]:
+        field, op, value, negated, _ = parts[0]
+        return [(field, op, value, not negated, False)]
+    return [_text(f"not ({_say(parts)})")]
+
+
 def _clause(field: str, condition: Any, negated: bool) -> list[tuple]:
     if not isinstance(condition, dict):
         return [(field, "$is", condition, negated, False)]
+    if negated and len(condition) > 1:
+        return _not_all(_clause(field, condition, False))
     out: list[tuple] = []
     for op, value in condition.items():
         if op == "$not":
@@ -139,7 +154,9 @@ def _any_of(choices: list[list[tuple]]) -> list[tuple]:
     if len(singles) == len(choices) and len(same) == 1:
         field, op, _value, negated, _ = singles[0]
         if field is not None and op in _VERBS and not negated:
-            return [(field, op, tuple(part[2] for part in singles), False, True)]
+            # a nested "or" on the same field joins the same list
+            values = tuple(v for part in singles for v in (part[2] if part[4] else (part[2],)))
+            return [(field, op, values, False, True)]
     return [_text(" or ".join(_say(choice) for choice in choices))]
 
 
@@ -150,7 +167,9 @@ def _given(first: list[tuple], second: list[tuple]) -> str:
     said = _say(second)
     fields = {part[0] for part in first + second}
     if absent and len(fields) == 1 and None not in fields:
-        said = "it " + said[len(_label(next(iter(fields)))) + 1:]
+        label = _label(next(iter(fields))) + " "
+        if said.startswith(label):
+            said = "it " + said[len(label):]
     return f"{_say(first)}{', although ' if absent else ', given that '}{said}"
 
 

@@ -5,9 +5,9 @@ read out as a sentence.
 """
 
 from src.matching_service import _reasons
-from src.why_processor import _proposition_to_string
+from src.why_processor import _proposition_to_string, process_factors
 from src.matching_service import _reasons
-from src.why_processor import _proposition_to_string
+from src.why_processor import _proposition_to_string, process_factors
 from src.why_reading import is_plain, read
 
 
@@ -71,3 +71,39 @@ def test_an_absent_word_is_never_a_word_chip():
     assert [r["text"] for r in _reasons(hit, {})] == [
         "text contains neither reset nor link, although it contains password",
         "text does not contain link"]
+
+
+def test_not_over_two_comparisons_is_not_both():
+    prop = {"$not": {"amount": {"$gte": 10, "$lt": 50}}}
+    assert read(prop) == "not (amount ≥ 10 and amount < 50)"
+
+
+def test_not_over_two_fields_is_not_both():
+    prop = {"$not": {"text": {"$match": "a"}, "vendor": "X"}}
+    assert read(prop) == "not (text contains a and vendor is X)"
+
+
+def test_it_replaces_only_a_leading_field_name():
+    prop = {"$on": [{"$not": {"amount": 5}}, {"$not": {"amount": {"$gt": 3}}}]}
+    assert read(prop) == "amount is not 5, although not (amount > 3)"
+
+
+def test_nested_or():
+    prop = {"$or": [{"$or": [_match("a"), _match("b")]}, _match("c")]}
+    assert read(prop) == "text contains a, b or c"
+
+
+def test_numeric_and_starts_with_are_known():
+    assert is_plain({"quantity": {"$numeric": 6}})
+    assert read({"quantity": {"$numeric": 6}}) == "quantity is 6"
+    assert read({"$not": {"name": {"$startsWith": "Ko"}}}) == "name does not start with Ko"
+
+
+def test_a_numeric_factor_keeps_its_chip_and_highlight():
+    prop = {"$and": [{"description": {"$match": "tote"}}, {"quantity": {"$numeric": 6}}]}
+    why = {"type": "product", "factors": [
+        {"type": "relatedPropositionLift", "value": 3.0, "proposition": prop,
+         "highlight": [{"field": "$context.description", "highlight": "«tote»"}]},
+        {"type": "relatedPropositionLift", "value": 2.0, "proposition": {"quantity": {"$numeric": 6}}}]}
+    assert [r["text"] for r in _reasons({"$p": 0.5, "$why": why}, {})] == ['"tote" · quantity 6', "quantity 6"]
+    assert process_factors(why, 0.5)["lifts"][0]["highlights"]
