@@ -92,10 +92,21 @@ def check_pricing(body: dict) -> str:
 
 
 def check_portfolio(body: dict) -> str:
+    """A project in flight shows its expected score and six outcome forecasts, a completed one what it
+    recorded (frontend/app/projects/page.tsx). One project without them is a hollow or crashing row."""
     projects = _list(body, "projects", "portfolio")
-    scored = [p for p in projects if p.get("success_p") is not None]
-    assert scored, f"none of {len(projects)} projects carries success_p"
-    return f"{len(scored)}/{len(projects)} projects scored"
+    completed = [p for p in projects if p.get("status") == "complete"]
+    in_flight = [p for p in projects if p.get("status") != "complete"]
+    assert in_flight, f"no project in flight among {len(projects)}: nothing to forecast"
+    assert completed, f"no completed project among {len(projects)}: no history to show"
+    for p in in_flight:
+        assert (p.get("combined") or {}).get("expected_score") is not None, \
+            f"{p.get('project_id')} is in flight without an expected score"
+        forecast = [o for o in p.get("outcomes") or [] if o.get("p") is not None]
+        assert len(forecast) == 6, f"{p.get('project_id')} is in flight with {len(forecast)} of 6 outcomes forecast"
+    unrecorded = [p.get("project_id") for p in completed if p.get("outcome_score") is None]
+    assert not unrecorded, f"{', '.join(map(str, unrecorded[:5]))} completed with no recorded outcome"
+    return f"{len(in_flight)} projects in flight forecast, {len(completed)} completed with a recorded outcome"
 
 
 def check_plan(body: dict) -> str:
