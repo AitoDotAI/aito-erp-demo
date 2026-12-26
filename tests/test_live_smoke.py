@@ -71,3 +71,40 @@ def test_each_view_runs_on_a_tenant_that_shows_it():
     assert by_name["demand/forecast"] == "aurora"
     assert by_name["utilization/overview"] == "studio"
     assert by_name["recommendations/cross-sell"] == by_name["recommendations/similar"] == "aurora"
+
+
+# Portfolio: the shape since #66 (src/project_service.py). A project in flight carries the forecast,
+# a completed one what it recorded, and neither carries `success_p`.
+OUTCOMES = ("financial_ok", "team_happy", "customer_happy", "on_time", "outcome_ok", "doors_opened")
+
+
+def _in_flight(**changes):
+    return {"project_id": "PRJ-2", "status": "active", "outcome_score": None,
+            "combined": {"p": 0.6, "expected_score": 1.8},
+            "outcomes": [{"field": f, "p": 0.5} for f in OUTCOMES], **changes}
+
+
+def _completed(**changes):
+    return {"project_id": "PRJ-1", "status": "complete", "outcome_score": "0",
+            "combined": {}, "outcomes": [], **changes}
+
+
+def test_portfolio_passes_on_what_the_page_shows():
+    summary = smoke.check_portfolio({"projects": [_completed(), _in_flight(), _in_flight(status="at_risk")]})
+    assert summary == "2 projects in flight forecast, 1 completed with a recorded outcome"
+
+
+@pytest.mark.parametrize("projects, said", [
+    ([], "`projects` has 0 items"),
+    ([_completed()], "no project in flight"),
+    ([_in_flight()], "no completed project"),
+    ([_completed(), _in_flight(combined={})], "PRJ-2.*expected score"),
+    ([_completed(), _in_flight(combined={"p": 0.6, "expected_score": None})], "PRJ-2.*expected score"),
+    ([_completed(), _in_flight(outcomes=[])], "PRJ-2.*0 of 6 outcomes"),
+    ([_completed(), _in_flight(outcomes=[{"field": f, "p": None} for f in OUTCOMES])], "PRJ-2.*0 of 6 outcomes"),
+    ([_completed(), _in_flight(), _in_flight(project_id="PRJ-3", combined={})], "PRJ-3.*expected score"),
+    ([_completed(outcome_score=None), _in_flight()], "PRJ-1.*no recorded outcome"),
+])
+def test_portfolio_fails_when_a_part_of_the_page_would_be_hollow(projects, said):
+    with pytest.raises(AssertionError, match=said):
+        smoke.check_portfolio({"projects": projects})
