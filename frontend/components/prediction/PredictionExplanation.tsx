@@ -2,6 +2,7 @@
 
 import { Alternative, WhyExplanation } from "@/lib/types";
 import { HighlightedText } from "./HighlightedText";
+import { liftText } from "@/lib/lift-text";
 
 /** Pure component — no fetching, no popover wrapper. Renders:
  *   1. Prediction value + confidence bar
@@ -27,8 +28,7 @@ function fmtP(p: number): string {
 }
 
 function fmtLift(lift: number): string {
-  if (lift >= 1) return `× ${lift.toFixed(1)}`;
-  return `× ${lift.toFixed(2)}`;
+  return `× ${liftText(lift, lift >= 1 ? 1 : 2)}`;
 }
 
 function liftClass(lift: number): string {
@@ -145,14 +145,14 @@ export default function PredictionExplanation({
             {lifts.map((l, i) => (
               <span key={i}>
                 {" "}<span style={{ color: "var(--mid)" }}>×</span>{" "}
-                <span className={`mono ${liftClass(l.lift)}`}>{l.lift.toFixed(2)}</span>
+                <span className={`mono ${liftClass(l.lift)}`}>{liftText(l.lift, 2)}</span>
               </span>
             ))}
             {normalizer != null && (
               <span>
                 {" "}<span style={{ color: "var(--mid)" }}>×</span>{" "}
                 <span className="mono" style={{ color: "var(--mid)" }} title="Normalizer (correction)">
-                  {normalizer.toFixed(2)}
+                  {liftText(normalizer, 2)}
                 </span>
               </span>
             )}

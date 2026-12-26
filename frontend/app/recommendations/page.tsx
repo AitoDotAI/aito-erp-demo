@@ -15,6 +15,7 @@ import type {
   CrossSellItem,
   SimilarItem,
 } from "@/lib/types";
+import { liftText } from "@/lib/lift-text";
 
 const DEFAULT_PANEL: AitoPanelConfig = {
   operation: "_relate",
@@ -129,7 +130,7 @@ export default function RecommendationsPage() {
         (crossSell.length
           ? `Top cross-sell: <em>${crossSell[0].name}</em> &mdash; in ` +
             `${crossSell[0].together} of the ${crossSell[0].anchor_baskets} baskets with the anchor, ` +
-            `${crossSell[0].lift.toFixed(1)}&times; its usual rate. `
+            `${liftText(crossSell[0].lift, 1)}&times; its usual rate. `
           : "") +
         (similar.length
           ? `Top similar item: <em>${similar[0].name}</em> ` +
@@ -291,7 +292,7 @@ export default function RecommendationsPage() {
                                   {c.together} / {c.anchor_baskets}
                                 </td>
                                 <td className="mono" style={{ textAlign: "right", fontWeight: 600 }}>
-                                  {c.lift.toFixed(1)}&times;
+                                  {liftText(c.lift, 1)}&times;
                                 </td>
                               </tr>
                             ))}

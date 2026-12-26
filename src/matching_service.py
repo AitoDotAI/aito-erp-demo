@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 
 from src.aito_client import AitoClient, AitoError
 from src.concurrency import parallel_map
+from src.lift_numbers import round_lift
 from src.why_processor import process_factors
 from src.why_reading import fields_of, is_plain, read
 
@@ -403,7 +404,7 @@ def _reasons(hit: dict, line: dict) -> list[dict]:
                 named = read(proposition)
             if not named:
                 continue
-            priors.append({"text": f"via {named}", "lift": round(value, 3)})
+            priors.append({"text": f"via {named}", "lift": round_lift(value)})
 
         out.append({
             "kind": "aito" if supports else "against",
