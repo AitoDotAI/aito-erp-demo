@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from src.aito_client import AitoClient
 from src.demand_service import _whole_table
+from src.lift_numbers import round_lift
 
 
 @dataclass
@@ -188,11 +189,11 @@ def get_delivery_risk(client: AitoClient) -> list[DeliveryRisk]:
             supplier=supplier_name,
             late_rate=round(late_rate, 3),
             base_late_rate=round(base_late_rate, 3),
-            lift=round(lift, 2),
+            lift=round_lift(lift, 2),
             # Shown NEXT TO Aito's lift. On its own the shrunk figure read as
             # the supplier's actual rate: NCC Suomi showed 1.5x where its
             # deliveries are 2.1x as often late as everyone's.
-            raw_lift=round(late_rate / base_late_rate, 2),
+            raw_lift=round_lift(late_rate / base_late_rate, 2),
             total_orders=total_orders,
             late_orders=late_orders,
             risk_level=_classify_risk(lift=lift, late=late_orders),

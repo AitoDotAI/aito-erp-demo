@@ -24,6 +24,7 @@ prospects (Oscar Software, ERPly) ask for it instinctively.
 from dataclasses import dataclass, field
 
 from src.aito_client import AitoClient
+from src.lift_numbers import round_lift
 
 
 @dataclass
@@ -243,7 +244,7 @@ def get_cross_sell(
         items.append(CrossSellItem(
             sku=sku, name=p["name"], category=p.get("category"),
             supplier=p.get("supplier"), unit_price=p.get("unit_price"),
-            lift=round(float(lift), 2), together=together,
+            lift=round_lift(float(lift), 2), together=together,
             anchor_baskets=anchor_baskets,
         ))
     return items

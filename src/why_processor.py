@@ -16,6 +16,7 @@ Design notes:
 
 from typing import Any
 
+from src.lift_numbers import round_lift
 from src.why_reading import is_plain, read
 
 
@@ -153,7 +154,7 @@ def process_factors(why: dict | None, final_p: float) -> dict:
             if not is_plain(f.get("proposition")):
                 highlights = []
             significant.append({
-                "lift": round(lift, 3),
+                "lift": round_lift(lift),
                 "highlights": highlights,
                 "proposition_str": _proposition_to_string(f.get("proposition")),
                 # The structured proposition, not just its rendering.

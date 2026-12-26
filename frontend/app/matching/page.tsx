@@ -14,6 +14,7 @@ import type {
   MatchCandidate,
   MatchedLine,
 } from "@/lib/types";
+import { liftText } from "@/lib/lift-text";
 
 const DEFAULT_PANEL: AitoPanelConfig = {
   operation: "_predict",
@@ -103,12 +104,12 @@ function Candidate({ c, rank, truth }: {
         {c.reasons.map((r, i) => (
           <span key={`${r.field}-${i}`} className="mt-reason">
             <span className={chipClass(r.kind)}
-                  title={r.lift != null ? `lift ×${r.lift.toFixed(1)}` : "computed here, not by Aito"}>
+                  title={r.lift != null ? `lift ×${liftText(r.lift, 1)}` : "computed here, not by Aito"}>
               {r.kind === "against" ? "− " : ""}{r.text}
             </span>
             {r.priors.map((p, j) => (
               <span key={j} className="pl-chip mt-chip-prior"
-                    title={`Too little history on this row itself, so Aito generalised — ×${p.lift.toFixed(1)}`}>
+                    title={`Too little history on this row itself, so Aito generalised — ×${liftText(p.lift, 1)}`}>
                 ↳ {p.text}
               </span>
             ))}

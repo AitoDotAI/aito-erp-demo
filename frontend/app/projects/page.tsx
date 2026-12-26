@@ -20,6 +20,7 @@ import type {
   WhyExplanation,
 } from "@/lib/types";
 import { readParam, writeParam } from "@/lib/url-state";
+import { liftText } from "@/lib/lift-text";
 
 const REVIEW_THRESHOLD = 0.55;
 
@@ -258,7 +259,7 @@ export default function ProjectsPage() {
       endpoints: ["_relate"],
       stats: [
         { label: f.label, value: f.value },
-        { label: "Lift", value: `× ${f.lift.toFixed(2)}` },
+        { label: "Lift", value: `× ${liftText(f.lift, 2)}` },
         { label: "n", value: String(f.coverage) },
       ],
       description:
@@ -266,7 +267,7 @@ export default function ProjectsPage() {
         `with this ${f.label.toLowerCase()}, ` +
         `<em>${pct(f.success_rate_with)}</em> ${kpi === COMBINED ? "landed all three" : `had “${kpiMeta.what}”`} — versus ` +
         `<em>${pct(f.success_rate_without)}</em> across the rest of the ` +
-        `portfolio. Lift <em>× ${f.lift.toFixed(2)}</em>. Treat as ` +
+        `portfolio. Lift <em>× ${liftText(f.lift, 2)}</em>. Treat as ` +
         `correlation, not cause: factors confound with project type, ` +
         `priority and seniority.`,
       queries: factorQuery ? [factorQuery] : [],
@@ -529,7 +530,7 @@ export default function ProjectsPage() {
                             </span>
                             <span className="factors-value">{f.value}</span>
                             <span className={`factors-lift factors-${f.role_in_pattern}`}>
-                              × {f.lift.toFixed(2)}
+                              × {liftText(f.lift, 2)}
                             </span>
                             <span className="factors-meta">
                               {pct(f.success_rate_with)}{" "}

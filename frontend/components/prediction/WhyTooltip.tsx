@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { WhyFactor } from "@/lib/types";
+import { liftText } from "@/lib/lift-text";
 
 interface WhyTooltipProps {
   factors: WhyFactor[];
@@ -95,7 +96,7 @@ export default function WhyTooltip({ factors }: WhyTooltipProps) {
             {factors.map((f, i) => (
               <div className="aito-factor" key={i}>
                 <span className="f-token">{f.field}</span>
-                <span className="f-lift">{f.lift.toFixed(1)}x</span>
+                <span className="f-lift">{liftText(f.lift, 1)}x</span>
                 <span className="f-desc">{f.value}</span>
               </div>
             ))}

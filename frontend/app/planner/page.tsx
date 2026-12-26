@@ -16,6 +16,7 @@ import type {
   PlannerOptions,
   WhyExplanation,
 } from "@/lib/types";
+import { liftText } from "@/lib/lift-text";
 
 /** A role row as the user has it: how many seats, and what that seat
  *  requires. Requirements live here rather than on the proposal —
@@ -126,7 +127,7 @@ function driversLine(why: WhyExplanation | Record<string, never>): string {
       // A factor without highlights (a sentence such as "… does not contain …") is named by its reading.
       const about = l.highlights?.[0]?.field || l.proposition_str || "context";
       const arrow = l.lift >= 1 ? "×" : "×";
-      return `${about} ${arrow}${l.lift.toFixed(2)}`;
+      return `${about} ${arrow}${liftText(l.lift, 2)}`;
     })
     .join(" · ");
 }

@@ -11,6 +11,7 @@ import { useTenant } from "@/lib/tenant-context";
 import { supplierPanel } from "@/lib/panel-content";
 import { findQuery } from "@/lib/query";
 import type { SupplierResponse, SupplierSpend, DeliveryRisk, AitoPanelConfig } from "@/lib/types";
+import { liftText } from "@/lib/lift-text";
 
 // The badge colour follows the backend's risk level, never its own
 // reading of lift: a lift of 2.4 on one late delivery is "low", and a
@@ -117,8 +118,8 @@ export default function SupplierPage() {
       endpoints: ["_relate"],
       stats: [
         { label: "Supplier", value: item.supplier },
-        { label: "Raw ratio", value: `${item.raw_lift.toFixed(1)}x` },
-        { label: "Aito lift", value: `${item.lift.toFixed(1)}x` },
+        { label: "Raw ratio", value: `${liftText(item.raw_lift, 1)}x` },
+        { label: "Aito lift", value: `${liftText(item.lift, 1)}x` },
         { label: "Risk", value: item.risk_level },
       ],
       description:
@@ -126,8 +127,8 @@ export default function SupplierPage() {
         `Late rate: <em>${(item.late_rate * 100).toFixed(1)}%</em> ` +
         `(${item.late_orders} of ${item.total_orders} deliveries), against ` +
         `${(item.base_late_rate * 100).toFixed(1)}% across all suppliers. ` +
-        `That is <em>${item.raw_lift.toFixed(1)}x</em> the overall rate; Aito's lift is ` +
-        `<em>${item.lift.toFixed(1)}x</em>. It is shrunk toward 1 when a supplier ` +
+        `That is <em>${liftText(item.raw_lift, 1)}x</em> the overall rate; Aito's lift is ` +
+        `<em>${liftText(item.lift, 1)}x</em>. It is shrunk toward 1 when a supplier ` +
         `has few deliveries, so it can read lower than the raw ratio; that caution is ` +
         `what lets the risk level trust it. This row is one hit of the single ` +
         `<em>_relate</em> below, which ranks every supplier at once.`,
@@ -223,8 +224,8 @@ export default function SupplierPage() {
                             {(r.late_rate * 100).toFixed(1)}%{" "}
                             <span className="pl-unknown">({r.late_orders} of {r.total_orders})</span>
                           </td>
-                          <td className="mono">{r.raw_lift.toFixed(1)}x</td>
-                          <td className="mono">{r.lift.toFixed(1)}x</td>
+                          <td className="mono">{liftText(r.raw_lift, 1)}x</td>
+                          <td className="mono">{liftText(r.lift, 1)}x</td>
                         </tr>
                       ))}
                     </tbody>
