@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from src.aito_client import AitoClient, AitoError
 from src.concurrency import parallel_map
 from src.why_processor import process_factors
+from src.why_reading import fields_of, is_plain, read
 
 # The evidence a matcher actually has when a line arrives. Deliberately
 # not the SKU, and deliberately not `invoice_id` — grouping lines by
@@ -252,7 +253,7 @@ def _terms(html: str) -> list[str]:
 
 
 def _proposition_terms(prop: object) -> list[tuple[str, str]]:
-    """The (field, value) leaves of a `$why` proposition.
+    """The (field, value) leaves of a plain `$why` proposition (`is_plain`).
 
     Needed because `highlight` is not a reliable inventory of what a
     factor is about. Aito marks only some terms of a `$group` — for one
@@ -353,18 +354,26 @@ def _reasons(hit: dict, line: dict) -> list[dict]:
         # Highlights still win on ties: where the two agree on how many
         # terms there are, the marked form is the one that shows WHICH
         # token in the description matched.
-        leaves = _proposition_terms(lift.get("proposition"))
+        proposition = lift.get("proposition")
+        sentence = None if is_plain(proposition) else read(proposition)
+        if sentence is not None:
+            # One chip that says it all: word chips would claim that an
+            # absent word, or each side of an "or", was on the line.
+            terms, fields = [], fields_of(proposition)
+        leaves = [] if sentence is not None else _proposition_terms(proposition)
         if len(leaves) > len(terms):
             terms = [v for _, v in leaves]
             fields = [f for f, _ in leaves]
-        if not terms and not fields:
+        if not terms and not fields and not sentence:
             continue
         supports = lift.get("lift", 1.0) >= 1.0
         # A quoted word is self-explanatory when it came out of the
         # description. Out of `quantity` it is the chip `"6"`, which
         # tells nobody anything, so those carry their field.
         field = fields[0] if fields else ""
-        if terms:
+        if sentence:
+            text = sentence
+        elif terms:
             text = " · ".join(_chip_terms(list(zip(fields, terms))[:4]))
         else:
             text = ", ".join(f.replace("_", " ") for f in fields if f)
@@ -386,11 +395,14 @@ def _reasons(hit: dict, line: dict) -> list[dict]:
             value = prior.get("value")
             if not isinstance(value, (int, float)) or abs(value - 1.0) < 0.05:
                 continue
-            leaves = _proposition_terms(prior.get("proposition"))
-            if not leaves:
+            proposition = prior.get("proposition")
+            if is_plain(proposition):
+                named = " · ".join(
+                    f"{f.replace('_', ' ')} {v}" for f, v in _proposition_terms(proposition)[:2])
+            else:
+                named = read(proposition)
+            if not named:
                 continue
-            named = " · ".join(
-                f"{f.replace('_', ' ')} {v}" for f, v in leaves[:2])
             priors.append({"text": f"via {named}", "lift": round(value, 3)})
 
         out.append({

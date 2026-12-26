@@ -16,6 +16,8 @@ Design notes:
 
 from typing import Any
 
+from src.why_reading import is_plain, read
+
 
 def why_target(why: dict | None) -> object | None:
     """The value a `$why` tree is an explanation FOR.
@@ -145,6 +147,11 @@ def process_factors(why: dict | None, final_p: float) -> dict:
                     "raw_field": raw_field,
                     "html": html,
                 })
+            # A statement that is not plain (`$not`, `$on`, `$or`, ...) is
+            # read from `proposition_str`; a highlight would draw the words
+            # of an absent or either/or clause as present.
+            if not is_plain(f.get("proposition")):
+                highlights = []
             significant.append({
                 "lift": round(lift, 3),
                 "highlights": highlights,
@@ -206,20 +213,16 @@ def _proposition_to_string(prop: Any) -> str:
     """
     if prop is None:
         return ""
+    if not is_plain(prop):
+        return read(prop)
     if isinstance(prop, dict):
         # Boolean operators
         if "$and" in prop and isinstance(prop["$and"], list):
             parts = [_proposition_to_string(p) for p in prop["$and"]]
             return " AND ".join(p for p in parts if p)
-        if "$or" in prop and isinstance(prop["$or"], list):
-            parts = [_proposition_to_string(p) for p in prop["$or"]]
-            return " OR ".join(p for p in parts if p)
         if "$group" in prop and isinstance(prop["$group"], list):
             parts = [_proposition_to_string(p) for p in prop["$group"]]
             return " + ".join(p for p in parts if p)
-        if "$not" in prop:
-            inner = _proposition_to_string(prop["$not"])
-            return f"NOT ({inner})" if inner else ""
         # Field clauses: { fieldName: { "$has" / "$is" / "$gt" / ...: value } }
         for field, clause in prop.items():
             if field.startswith("$"):
